@@ -72,21 +72,34 @@ def cleanup_import_temp_file(session_id):
             print(f"Error removing temp file: {e}")
 
 def extract_date_from_tgl_nomor(tgl_nomor_value):
-    """Extract date from Tgl_Nomor field like '2025-08-28 SPDP/63/VIII/RES.1.24/2025/Reskrim' or just '2025-08-28'"""
+    """Extract date from Tgl_Nomor field like '2025-08-28 SPDP/...', '09-11-2026', or '09/11/2026'."""
     if not tgl_nomor_value:
         return datetime.now().strftime('%Y-%m-%d')
-    
-    # Look for date pattern YYYY-MM-DD at the beginning
-    date_pattern = r'^(\d{4}-\d{2}-\d{2})'
-    match = re.search(date_pattern, str(tgl_nomor_value))
-    
-    if match:
-        return match.group(1)
+
+    text = str(tgl_nomor_value).strip()
+
+    # Look for YYYY-MM-DD or YYYY/MM/DD at the beginning
+    ymd_match = re.search(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})', text)
+    if ymd_match:
+        year, month, day = ymd_match.groups()
+        try:
+            return datetime(int(year), int(month), int(day)).strftime('%Y-%m-%d')
+        except ValueError:
+            pass
+
+    # Look for DD-MM-YYYY or DD/MM/YYYY at the beginning (e.g. 09-11-2026)
+    dmy_match = re.search(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})', text)
+    if dmy_match:
+        day, month, year = dmy_match.groups()
+        try:
+            return datetime(int(year), int(month), int(day)).strftime('%Y-%m-%d')
+        except ValueError:
+            pass
     
     # If no date found, try to extract year and month from SPDP format
     # Example: SPDP/63/VIII/RES.1.24/2025/Reskrim
     year_pattern = r'/(\d{4})/'
-    year_match = re.search(year_pattern, str(tgl_nomor_value))
+    year_match = re.search(year_pattern, text)
     
     if year_match:
         year = year_match.group(1)
@@ -97,7 +110,7 @@ def extract_date_from_tgl_nomor(tgl_nomor_value):
         }
         
         for roman, numeric in month_map.items():
-            if f'/{roman}/' in str(tgl_nomor_value):
+            if f'/{roman}/' in text:
                 return f"{year}-{numeric}-01"
     
     # Default to current date if extraction fails

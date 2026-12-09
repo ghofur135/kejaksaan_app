@@ -6,6 +6,25 @@ Format berdasarkan [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.3.2] - 2026-12-09
+
+### Fixed - Import Pra Penuntutan & Penuntutan: Dukungan Format Tanggal DD-MM-YYYY
+
+#### 🐛 Bug Fix
+- Import CSV dengan format tanggal `DD-MM-YYYY` (misal `09-11-2026`) dan `DD/MM/YYYY` sekarang langsung terbaca dan dikonversi ke `YYYY-MM-DD` pada preview (`<input type="date">`) serta saat disimpan ke database MySQL
+- Sebelumnya format `DD-MM-YYYY` pada kolom `Tgl_Nomor` (Pra Penuntutan) maupun kolom tanggal/register (Penuntutan) gagal diparse dan jatuh ke tanggal hari ini
+
+#### 🔧 Perubahan Teknis
+- **src/helpers/import_pra_penuntutan_helper.py**:
+  - `extract_date_from_tgl_nomor()`: Menambahkan dukungan parsing format `DD-MM-YYYY` dan `DD/MM/YYYY` (selain `YYYY-MM-DD` dan `YYYY/MM/DD`) dengan validasi tanggal
+
+- **src/helpers/import_helper.py**:
+  - Menambahkan helper `_extract_or_normalize_date()` untuk menormalisasi format `YYYY-MM-DD`, `YYYY/MM/DD`, `DD-MM-YYYY`, `DD/MM/YYYY`, dan `MM/DD/YYYY` menjadi `YYYY-MM-DD`
+  - `process_import_file()`: Menerapkan normalisasi pada kolom tanggal eksplisit (`TANGGAL`, `DATE`, `TGL`) dan `NO_TANGGAL_REGISTER_PERKARA`
+  - `prepare_import_data()`: Menambahkan format `%Y/%m/%d` pada daftar parsing tanggal
+
+---
+
 ## [1.3.1] - 2025-12-15
 
 ### Fixed - Import Data Penuntutan: Kolom Pasal Tersimpan ke Database

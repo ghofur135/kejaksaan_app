@@ -10,6 +10,37 @@ def allowed_file(filename):
     ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+def _extract_or_normalize_date(value):
+    """Extract and normalize YYYY-MM-DD, DD-MM-YYYY, or DD/MM/YYYY date strings to YYYY-MM-DD."""
+    if not value:
+        return None
+    text = str(value).strip()
+
+    for fmt in ['%Y-%m-%d', '%Y/%m/%d', '%d-%m-%Y', '%d/%m/%Y', '%m/%d/%Y']:
+        try:
+            return datetime.strptime(text, fmt).strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+
+    ymd_match = re.search(r'(?:^|[\s,;:])(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?=\s|$)', text)
+    if ymd_match:
+        year, month, day = ymd_match.groups()
+        try:
+            return datetime(int(year), int(month), int(day)).strftime('%Y-%m-%d')
+        except ValueError:
+            pass
+
+    dmy_match = re.search(r'(?:^|[\s,;:])(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?=\s|$)', text)
+    if dmy_match:
+        day, month, year = dmy_match.groups()
+        try:
+            return datetime(int(year), int(month), int(day)).strftime('%Y-%m-%d')
+        except ValueError:
+            pass
+
+    return None
+
+
 def process_import_file(file, tahapan_penanganan=None):
     """Process uploaded file and return data for preview"""
     try:
@@ -66,7 +97,7 @@ def process_import_file(file, tahapan_penanganan=None):
                 elif 'PERIODE' in clean_key:
                     std_row['PERIODE'] = clean_value
                 elif any(keyword in clean_key for keyword in ['TANGGAL', 'DATE', 'TGL']) and 'REGISTER' not in clean_key:
-                    std_row['TANGGAL'] = clean_value
+                    std_row['TANGGAL'] = _extract_or_normalize_date(clean_value) or clean_value
                 elif any(keyword in clean_key for keyword in ['JENIS', 'KATEGORI', 'TYPE']):
                     std_row['JENIS_PERKARA_ORIGINAL'] = clean_value
                 elif 'TINDAK_PIDANA_DIDAKWAKAN' in clean_key:
@@ -93,11 +124,8 @@ def process_import_file(file, tahapan_penanganan=None):
                     register_value = clean_value
                     found_date = None
 
-                    # First, try to find YYYY-MM-DD format using regex
-                    date_pattern = r'(\d{4})-(\d{2})-(\d{2})'
-                    date_match = re.search(date_pattern, register_value)
-                    if date_match:
-                        found_date = date_match.group(0)
+                    # First, try to find YYYY-MM-DD, DD-MM-YYYY, or DD/MM/YYYY format
+                    found_date = _extract_or_normalize_date(register_value)
 
                     # If not found, try to extract from register format like "Enz.2/09/2025" or "/09/2025"
                     if not found_date:
@@ -211,7 +239,7 @@ def prepare_import_data(import_data, jenis_perkara_mapping):
                 # Try to parse various date formats
                 if isinstance(tanggal, str):
                     # Try common date formats
-                    for fmt in ['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y']:
+                    for fmt in ['%Y-%m-%d', '%Y/%m/%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y']:
                         try:
                             parsed_date = datetime.strptime(tanggal, fmt)
                             tanggal = parsed_date.strftime('%Y-%m-%d')
