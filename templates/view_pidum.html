@@ -9,6 +9,10 @@
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h4><i class="fas fa-table"></i> Data PIDUM (Pidana Umum)</h4>
                 <div>
+                    <a href="{{ url_for('import_upaya_to_pidum') }}" class="btn btn-warning btn-sm"
+                       title="Import data dari tabel Upaya Hukum ke PIDUM">
+                        <i class="fas fa-exchange-alt"></i> Import dari Upaya Hukum
+                    </a>
                     <a href="{{ url_for('export_pidum_excel') }}" class="btn btn-success btn-sm">
                         <i class="fas fa-file-excel"></i> Export Excel
                     </a>
@@ -23,9 +27,37 @@
                 </div>
             </div>
             <div class="card-body">
+                <form method="GET" class="row g-2 align-items-end mb-4">
+                    <div class="col-md-2">
+                        <label class="form-label">Mulai Tanggal</label>
+                        <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Sampai Tanggal</label>
+                        <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Cari Nama Tersangka</label>
+                        <input type="text" name="search_tersangka" class="form-control form-control-sm"
+                               value="{{ search_tersangka or '' }}" placeholder="Ketik nama tersangka...">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-search"></i> Cari</button>
+                    </div>
+                    <div class="col-md-2">
+                        <a href="{{ url_for('view_pidum') }}" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-redo"></i> Reset</a>
+                    </div>
+                </form>
+
                 {% if data %}
                     <div class="mb-3">
-                        <span class="badge bg-primary">Total Data: {{ data|length }}</span>
+                        <span class="badge bg-primary">Total Data: {{ total_records }}</span>
+                        {% if start_date or end_date or search_tersangka %}
+                        <span class="badge bg-info text-dark">Filter aktif</span>
+                        {% endif %}
+                        {% if search_tersangka %}
+                        <span class="badge bg-warning text-dark">Pencarian: "{{ search_tersangka }}"</span>
+                        {% endif %}
                     </div>
                     
                     <div class="table-responsive">
@@ -36,7 +68,9 @@
                                     <th>PERIODE</th>
                                     <th>TANGGAL</th>
                                     <th>JENIS PERKARA</th>
+                                    <th>PASAL</th>
                                     <th>TAHAPAN</th>
+                                    <th>IDENTITAS TERSANGKA</th>
                                     <th>KETERANGAN</th>
                                     <th width="100">AKSI</th>
                                 </tr>
@@ -51,13 +85,22 @@
                                         <span class="badge bg-secondary">{{ item.jenis_perkara }}</span>
                                     </td>
                                     <td>
+                                        <small>{{ item.pasal if item.pasal else '-' }}</small>
+                                    </td>
+                                    <td>
                                         <span class="badge bg-info">{{ item.tahapan_penanganan or 'N/A' }}</span>
                                     </td>
                                     <td>
-                                        <small>{{ item.keterangan[:50] if item.keterangan else '-' }}{% if item.keterangan and item.keterangan|length > 50 %}...{% endif %}</small>
+                                        <small>{{ item.identitas_tersangka[:40] if item.identitas_tersangka else '-' }}{% if item.identitas_tersangka and item.identitas_tersangka|length > 40 %}...{% endif %}</small>
                                     </td>
                                     <td>
-                                        <button type="button" class="btn btn-danger btn-sm" 
+                                        <small>{{ item.keterangan[:40] if item.keterangan else '-' }}{% if item.keterangan and item.keterangan|length > 40 %}...{% endif %}</small>
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('edit_pidum', item_id=item.id) }}" class="btn btn-warning btn-sm me-1">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <button type="button" class="btn btn-danger btn-sm"
                                                 onclick="confirmDelete({{ item.id }}, '{{ item.no|e }}')">
                                             <i class="fas fa-trash"></i>
                                         </button>
@@ -73,11 +116,54 @@
                         <div class="col-md-12">
                             <h5>Ringkasan Statistik</h5>
                             <div class="row">
-                                <div class="col-md-12">
+                                <div class="col-md-3">
                                     <div class="card bg-light">
                                         <div class="card-body text-center">
                                             <h6>Total Kasus</h6>
-                                            <h3 class="text-primary">{{ data|length }}</h3>
+                                            <h3 class="text-primary">{{ total_records }}</h3>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card bg-light">
+                                        <div class="card-body text-center">
+                                            <h6>Pra Penuntutan</h6>
+                                            <h3 class="text-success">{{ total_pra_penuntutan }}</h3>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card bg-light">
+                                        <div class="card-body text-center">
+                                            <h6>Penuntutan</h6>
+                                            <h3 class="text-warning">{{ total_penuntutan }}</h3>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card bg-light">
+                                        <div class="card-body text-center">
+                                            <h6>Upaya Hukum</h6>
+                                            <h3 class="text-danger">{{ total_upaya_hukum }}</h3>
+                                            {% if total_upaya_hukum_extended is defined and total_upaya_hukum_extended > 0 %}
+                                            <small class="text-muted">
+                                                ({{ total_upaya_hukum_pidum|default(0) }} PIDUM + {{ total_upaya_hukum_extended }} Extended)
+                                            </small>
+                                            <br>
+                                            <a href="{{ url_for('view_upaya_hukum') }}" class="btn btn-sm btn-outline-danger mt-2">
+                                                <i class="fas fa-gavel"></i> Lihat Detail
+                                            </a>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-3">
+                                    <div class="card bg-light">
+                                        <div class="card-body text-center">
+                                            <h6>Memiliki Keterangan</h6>
+                                            <h3 class="text-info">{{ total_keterangan }}</h3>
                                         </div>
                                     </div>
                                 </div>

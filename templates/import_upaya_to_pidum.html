@@ -1,0 +1,374 @@
+{% extends "base.html" %}
+
+{% block title %}Import Upaya Hukum ke PIDUM - Aplikasi Data PIDUM & PIDSUS{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h4><i class="fas fa-exchange-alt"></i> Import Data Upaya Hukum ke PIDUM</h4>
+                <small class="text-muted">
+                    Konversi data dari tabel <code>upaya_hukum_data</code> ke tabel <code>pidum_data</code>
+                </small>
+            </div>
+            <div class="card-body">
+                {% if preview_data %}
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle"></i> Informasi Mapping Data:</h6>
+                    <ul class="mb-0 small">
+                        <li><strong>Tanggal</strong> - Diambil dari tanggal terbaru di kolom upaya hukum (Banding, Kasasi, PK, Grasi)</li>
+                        <li><strong>Identitas Tersangka</strong> - Dari kolom <code>terdakwa_terpidana</code></li>
+                        <li><strong>Jenis Perkara</strong> - Dari kolom <code>jenis_perkara</code></li>
+                        <li><strong>Keterangan</strong> - Dari kolom <code>no_tanggal_rp9</code></li>
+                        <li><strong>Tahapan</strong> - Otomatis diset ke <code>UPAYA HUKUM</code></li>
+                    </ul>
+                </div>
+
+                <!-- Delete buttons outside of form to prevent any conflicts -->
+                <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <span class="badge bg-primary">Total Data: {{ total_rows }}</span>
+                        <button type="button" class="btn btn-sm btn-outline-primary ms-2" onclick="selectAll(true)">
+                            <i class="fas fa-check-square"></i> Pilih Semua
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAll(false)">
+                            <i class="fas fa-square"></i> Batal Pilih
+                        </button>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="deleteSelected()">
+                            <i class="fas fa-trash"></i> Hapus Terpilih (<span id="delete-count">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="deleteAll()">
+                            <i class="fas fa-trash-alt"></i> Hapus Semua
+                        </button>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ url_for('import_upaya_to_pidum') }}" id="import-form">
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover table-sm">
+                            <thead class="bg-black">
+                                <tr>
+                                    <th width="4%">
+                                        <input type="checkbox" id="select-all" class="form-check-input" checked
+                                               onchange="selectAll(this.checked)">
+                                    </th>
+                                    <th width="4%">No</th>
+                                    <th width="12%">Tanggal</th>
+                                    <th width="20%">Identitas Tersangka</th>
+                                    <th width="15%">Jenis Perkara</th>
+                                    <th width="25%">Keterangan</th>
+                                    <th width="15%">Tanggal Ditemukan</th>
+                                    <th width="5%">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in preview_data %}
+                                <tr id="row-{{ row.id }}">
+                                    <td class="text-center">
+                                        <input type="checkbox" name="include_{{ row.id }}"
+                                               class="form-check-input row-checkbox" checked>
+                                    </td>
+                                    <td>
+                                        <small>{{ row.no }}</small>
+                                    </td>
+                                    <td>
+                                        <input type="date" name="tanggal_{{ row.id }}"
+                                               value="{{ row.tanggal }}"
+                                               class="form-control form-control-sm">
+                                    </td>
+                                    <td>
+                                        <input type="text" name="identitas_{{ row.id }}"
+                                               value="{{ row.identitas_tersangka }}"
+                                               class="form-control form-control-sm"
+                                               title="{{ row.identitas_tersangka }}">
+                                    </td>
+                                    <td>
+                                        <select name="jenis_perkara_{{ row.id }}" class="form-select form-select-sm">
+                                            <option value="NARKOBA" {% if row.jenis_perkara == 'NARKOBA' %}selected{% endif %}>NARKOBA</option>
+                                            <option value="PERKARA ANAK" {% if row.jenis_perkara == 'PERKARA ANAK' %}selected{% endif %}>PERKARA ANAK</option>
+                                            <option value="KESUSILAAN" {% if row.jenis_perkara == 'KESUSILAAN' %}selected{% endif %}>KESUSILAAN</option>
+                                            <option value="JUDI" {% if row.jenis_perkara == 'JUDI' %}selected{% endif %}>JUDI</option>
+                                            <option value="KDRT" {% if row.jenis_perkara == 'KDRT' %}selected{% endif %}>KDRT</option>
+                                            <option value="OHARDA" {% if row.jenis_perkara == 'OHARDA' %}selected{% endif %}>OHARDA</option>
+                                            <option value="PERKARA LAINNYA" {% if row.jenis_perkara == 'PERKARA LAINNYA' %}selected{% endif %}>PERKARA LAINNYA</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <textarea name="keterangan_{{ row.id }}"
+                                                  class="form-control form-control-sm" rows="1"
+                                                  title="{{ row.keterangan }}">{{ row.keterangan }}</textarea>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {% if row.original_dates %}
+                                                {% for d in row.original_dates %}
+                                                    <span class="badge bg-light text-dark">{{ d }}</span>
+                                                {% endfor %}
+                                            {% else %}
+                                                <span class="text-warning">Tidak ada tanggal</span>
+                                            {% endif %}
+                                        </small>
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                onclick="deleteRow({{ row.id }})" title="Hapus data ini">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between mt-4">
+                        <a href="{{ url_for('view_pidum') }}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Kembali
+                        </a>
+                        <button type="submit" class="btn btn-success btn-lg" id="import-button">
+                            <i class="fas fa-check"></i> Import ke PIDUM (<span id="selected-count">{{ total_rows }}</span> data)
+                        </button>
+                    </div>
+                </form>
+
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                    <h5>Tidak ada data di tabel Upaya Hukum</h5>
+                    <p class="text-muted">Silakan import data upaya hukum terlebih dahulu</p>
+                    <a href="{{ url_for('import_upaya_hukum_api') }}" class="btn btn-primary">
+                        <i class="fas fa-file-import"></i> Import Upaya Hukum
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.table-sm td, .table-sm th {
+    padding: 0.3rem;
+    font-size: 0.85rem;
+}
+.form-control-sm, .form-select-sm {
+    font-size: 0.8rem;
+}
+.table thead.bg-black {
+    background-color: #000 !important;
+    color: #fff;
+}
+.table thead.bg-black th {
+    background-color: #000 !important;
+    color: #fff;
+}
+</style>
+
+<script>
+// Prevent multiple form submissions
+let isSubmitting = false;
+
+function selectAll(checked) {
+    document.querySelectorAll('.row-checkbox').forEach(cb => {
+        cb.checked = checked;
+    });
+    document.getElementById('select-all').checked = checked;
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const count = document.querySelectorAll('.row-checkbox:checked').length;
+    document.getElementById('selected-count').textContent = count;
+    document.getElementById('delete-count').textContent = count;
+}
+
+// Update count when individual checkboxes change
+document.querySelectorAll('.row-checkbox').forEach(cb => {
+    cb.addEventListener('change', function() {
+        updateSelectedCount();
+        // Uncheck select-all if any is unchecked
+        if (!this.checked) {
+            document.getElementById('select-all').checked = false;
+        }
+    });
+});
+
+// Initialize delete count on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateSelectedCount();
+
+    // Add form submit handler to prevent multiple submissions
+    const importForm = document.getElementById('import-form');
+    if (importForm) {
+        importForm.addEventListener('submit', function(e) {
+            if (isSubmitting) {
+                console.log('[PREVENT] Form already submitting, preventing duplicate');
+                e.preventDefault();
+                return false;
+            }
+
+            const selectedCount = document.querySelectorAll('.row-checkbox:checked').length;
+            if (selectedCount === 0) {
+                alert('Pilih minimal satu data untuk diimport');
+                e.preventDefault();
+                return false;
+            }
+
+            // Confirm import
+            if (!confirm(`Apakah Anda yakin ingin import ${selectedCount} data ke PIDUM?`)) {
+                e.preventDefault();
+                return false;
+            }
+
+            console.log('[INFO] Submitting import form with ' + selectedCount + ' items');
+            isSubmitting = true;
+
+            // Disable the submit button to prevent double-click
+            const submitBtn = document.getElementById('import-button');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Importing...';
+            }
+        });
+    }
+});
+
+// Delete single row
+function deleteRow(id) {
+    console.log('[DELETE] deleteRow called for ID:', id);
+    if (!confirm('Apakah Anda yakin ingin menghapus data ini?')) return;
+
+    console.log('[DELETE] User confirmed, deleting row ID:', id);
+    fetch(`/delete_upaya_hukum/${id}`, {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById(`row-${id}`).remove();
+            updateTotalCount();
+            showAlert('success', data.message);
+        } else {
+            showAlert('danger', data.message);
+        }
+    })
+    .catch(error => {
+        showAlert('danger', 'Terjadi kesalahan saat menghapus data');
+        console.error(error);
+    });
+}
+
+// Delete selected rows
+function deleteSelected() {
+    console.log('[DELETE] deleteSelected called');
+    const checkboxes = document.querySelectorAll('.row-checkbox:checked');
+    if (checkboxes.length === 0) {
+        showAlert('warning', 'Pilih data yang ingin dihapus');
+        return;
+    }
+
+    console.log('[DELETE] User wants to delete', checkboxes.length, 'selected rows');
+    if (!confirm(`Apakah Anda yakin ingin menghapus ${checkboxes.length} data terpilih?`)) return;
+
+    console.log('[DELETE] User confirmed, proceeding with deleteSelected');
+
+    const ids = Array.from(checkboxes).map(cb => {
+        const row = cb.closest('tr');
+        return parseInt(row.id.replace('row-', ''));
+    });
+
+    fetch('/delete_selected_upaya_hukum', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ ids: ids })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            ids.forEach(id => {
+                const row = document.getElementById(`row-${id}`);
+                if (row) row.remove();
+            });
+            updateTotalCount();
+            showAlert('success', data.message);
+        } else {
+            showAlert('danger', data.message);
+        }
+    })
+    .catch(error => {
+        showAlert('danger', 'Terjadi kesalahan saat menghapus data');
+        console.error(error);
+    });
+}
+
+// Delete all rows
+function deleteAll() {
+    console.log('[DELETE] deleteAll called');
+    const totalRows = document.querySelectorAll('.row-checkbox').length;
+    if (totalRows === 0) {
+        showAlert('warning', 'Tidak ada data untuk dihapus');
+        return;
+    }
+
+    console.log('[DELETE] User wants to delete ALL', totalRows, 'rows');
+    if (!confirm(`Apakah Anda yakin ingin menghapus SEMUA ${totalRows} data? Tindakan ini tidak dapat dibatalkan.`)) return;
+
+    console.log('[DELETE] User confirmed, proceeding with deleteAll - THIS WILL EMPTY THE TABLE!');
+
+    fetch('/delete_all_upaya_hukum', {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.querySelector('tbody').innerHTML = '';
+            updateTotalCount();
+            showAlert('success', data.message);
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showAlert('danger', data.message);
+        }
+    })
+    .catch(error => {
+        showAlert('danger', 'Terjadi kesalahan saat menghapus data');
+        console.error(error);
+    });
+}
+
+// Update total count badge
+function updateTotalCount() {
+    const totalRows = document.querySelectorAll('.row-checkbox').length;
+    const badge = document.querySelector('.badge.bg-primary');
+    if (badge) {
+        badge.textContent = `Total Data: ${totalRows}`;
+    }
+    updateSelectedCount();
+}
+
+// Show alert message
+function showAlert(type, message) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.querySelector('.card-body').insertBefore(alertDiv, document.querySelector('.card-body').firstChild);
+
+    setTimeout(() => alertDiv.remove(), 5000);
+}
+</script>
+{% endblock %}

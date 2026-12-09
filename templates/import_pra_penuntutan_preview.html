@@ -24,14 +24,15 @@
                         <table class="table table-striped table-hover">
                             <thead class="table-dark" style="background-color: #e9ecef !important;">
                                 <tr style="color: #000000 !important;">
-                                    <th style="width: 5%; color: #000000 !important;">No</th>
-                                    <th style="width: 8%; color: #000000 !important;">Periode</th>
-                                    <th style="width: 10%; color: #000000 !important;">Tanggal</th>
-                                    <th style="width: 15%; color: #000000 !important;">SPDP Original</th>
-                                    <th style="width: 15%; color: #000000 !important;">Pasal Disangkakan</th>
-                                    <th style="width: 15%; color: #000000 !important;">Pilih Jenis Perkara</th>
-                                    <th style="width: 20%; color: #000000 !important;">Keterangan</th>
-                                    <th style="width: 7%; color: #000000 !important;">Action</th>
+                                    <th style="width: 3%; color: #000000 !important;">No</th>
+                                    <th style="width: 5%; color: #000000 !important;">Periode</th>
+                                    <th style="width: 8%; color: #000000 !important;">Tanggal</th>
+                                    <th style="width: 10%; color: #000000 !important;">SPDP Original</th>
+                                    <th style="width: 20%; color: #000000 !important;">Pasal Disangkakan</th>
+                                    <th style="width: 10%; color: #000000 !important;">Identitas Tersangka</th>
+                                    <th style="width: 12%; color: #000000 !important;">Pilih Jenis Perkara</th>
+                                    <th style="width: 15%; color: #000000 !important;">Keterangan</th>
+                                    <th style="width: 5%; color: #000000 !important;">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -51,8 +52,13 @@
                                     <td>
                                         <small class="text-muted">{{ row.get('TGL_NOMOR_ORIGINAL', '')[:50] }}{% if row.get('TGL_NOMOR_ORIGINAL', '')|length > 50 %}...{% endif %}</small>
                                     </td>
+                                    <td style="white-space: normal; word-wrap: break-word;">
+                                        <small class="text-primary">{{ row.get('PASAL_ORIGINAL', '') }}</small>
+                                    </td>
                                     <td>
-                                        <small class="text-primary">{{ row.get('PASAL_ORIGINAL', '')[:60] }}{% if row.get('PASAL_ORIGINAL', '')|length > 60 %}...{% endif %}</small>
+                                        <textarea class="form-control form-control-sm"
+                                                  name="identitas_tersangka_{{ loop.index0 }}"
+                                                  rows="2" style="font-size: 11px;" placeholder="Identitas tersangka...">{{ row.get('IDENTITAS_TERSANGKA', '') }}</textarea>
                                     </td>
                                     <td>
                                         <select class="form-control form-control-sm" name="jenis_perkara_{{ loop.index0 }}" required>

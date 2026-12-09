@@ -16,7 +16,7 @@
                         <form method="GET" action="{{ url_for('laporan_pidum') }}" class="row g-2 align-items-end">
                             <div class="col-md-3">
                                 <label class="form-label">Bulan</label>
-                                <select name="bulan" class="form-select form-select-sm">
+                                <select name="bulan" class="form-select form-select-sm" id="filterBulan">
                                     <option value="" {% if not bulan %}selected{% endif %}>Semua Bulan</option>
                                     {% for i in range(1,13) %}
                                     <option value="{{ i }}" {% if bulan == i %}selected{% endif %}>
@@ -24,27 +24,37 @@
                                     </option>
                                     {% endfor %}
                                 </select>
+                                <small class="text-muted">Filter bulan/tahun diabaikan jika tanggal dipilih</small>
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label">Tahun</label>
-                                <select name="tahun" class="form-select form-select-sm">
+                                <select name="tahun" class="form-select form-select-sm" id="filterTahun">
                                     {% for year in range(2020, 2031) %}
                                     <option value="{{ year }}" {% if tahun == year %}selected{% endif %}>{{ year }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-2">
                                 <label class="form-label">Dari Tanggal</label>
-                                <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}">
+                                <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}" id="filterStartDate">
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-2">
                                 <label class="form-label">Sampai Tanggal</label>
-                                <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}">
+                                <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}" id="filterEndDate">
                             </div>
-                            <div class="col-md-1 d-grid">
-                                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search"></i> Tampilkan</button>
+                            <div class="col-md-3 d-grid gap-2">
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="fas fa-search"></i> Tampilkan</button>
+                                    <a href="{{ url_for('laporan_pidum') }}" class="btn btn-secondary btn-sm"><i class="fas fa-redo"></i> Reset</a>
+                                </div>
                             </div>
                         </form>
+                        {% if start_date or end_date %}
+                        <div class="alert alert-info alert-dismissible fade show mt-2 mb-0" role="alert">
+                            <i class="fas fa-info-circle"></i> <strong>Filter Tanggal Aktif:</strong> Filter bulan dan tahun diabaikan. Menampilkan data dari <strong>{{ start_date or 'Awal' }}</strong> sampai <strong>{{ end_date or 'Akhir' }}</strong>.
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
                 <!-- Table Report -->
@@ -104,7 +114,7 @@
                         <i class="fas fa-arrow-left"></i> Kembali ke Data PIDUM
                     </a>
                     <div>
-                        <a href="{{ url_for('export_pidum_excel') }}?bulan={{ bulan }}&tahun={{ tahun }}" class="btn btn-success">
+                        <a href="{{ url_for('export_pidum_excel') }}?bulan={{ bulan or '' }}&tahun={{ tahun or '' }}&start_date={{ start_date or '' }}&end_date={{ end_date or '' }}" class="btn btn-success">
                             <i class="fas fa-file-excel"></i> Export Excel
                         </a>
                         <button onclick="printReport()" class="btn btn-primary">
@@ -118,9 +128,28 @@
 </div>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js?v=20251107"></script>
 <script>
+// Force cache refresh
+console.log('=== PAGE LOADED - TIMESTAMP:', new Date().toISOString(), '===');
+// ============================================
+// CHART VERSION: 2025-11-07-MINT-GREEN-FIX
+// Warna chart: #96CEB4 (MINT GREEN)
+// ============================================
 document.addEventListener('DOMContentLoaded', function() {
+    // Force chart color update
+    Chart.defaults.color = '#000';
+    Chart.defaults.borderColor = '#ddd';
+    
+    // Clear any existing chart instances immediately
+    if (window.classicPidumChart) {
+        window.classicPidumChart.destroy();
+        window.classicPidumChart = null;
+    }
+    console.log('=== CHART SCRIPT LOADED - VERSION: GREEN COLOR FIX ===');
+    
+    // Small delay to ensure DOM is fully ready
+    setTimeout(() => {
     // Define all categories that should always appear in the chart
     const allCategories = ['NARKOBA', 'PERKARA ANAK', 'KESUSILAAN', 'JUDI', 'KDRT', 'OHARDA', 'PERKARA LAINNYA'];
     
@@ -130,6 +159,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const values = [];
     
     // Create a map of existing data from the table
+    // Fix: Sum all values for each jenis_perkara across all months
     const dataMap = {};
     tableRows.forEach(row => {
         const cols = row.querySelectorAll('td');
@@ -137,7 +167,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const jenisPerkara = cols[2].textContent.trim();
         const jumlah = parseInt(cols[3].textContent.trim(), 10);
         if (jenisPerkara && !isNaN(jumlah)) {
-            dataMap[jenisPerkara] = jumlah;
+            // Sum values for each jenis_perkara instead of overwriting
+            if (dataMap[jenisPerkara]) {
+                dataMap[jenisPerkara] += jumlah;
+            } else {
+                dataMap[jenisPerkara] = jumlah;
+            }
         }
     });
     
@@ -148,6 +183,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     const ctx = document.getElementById('pidumChart').getContext('2d');
+
+    // DESTROY existing chart if any to prevent "Canvas already in use" error
+    if (window.classicPidumChart) {
+        window.classicPidumChart.destroy();
+        console.log('Old chart destroyed');
+    }
 
     // Plugin label nilai
     const valueLabelPlugin = {
@@ -173,6 +214,21 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
 
+    // Set colors explicitly
+    const CHART_BG_COLOR = '#96CEB4';  // MINT GREEN
+    const CHART_BORDER_COLOR = '#7FB8B0';  // DARKER MINT GREEN
+    
+    // Debug: Check color value
+    console.log('Chart backgroundColor:', CHART_BG_COLOR);
+    console.log('Chart borderColor:', CHART_BORDER_COLOR);
+    
+    // Clear any existing chart instance with force
+    const canvas = document.getElementById('pidumChart');
+    if (canvas) {
+        const context = canvas.getContext('2d');
+        context.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    
     window.classicPidumChart = new Chart(ctx, {
         type: 'bar',
         data: {
@@ -180,9 +236,11 @@ document.addEventListener('DOMContentLoaded', function() {
             datasets: [{
                 label: 'Jumlah Kasus',
                 data: values,
-                backgroundColor: '#36A2EB',
-                borderColor: '#36A2EB',
-                borderWidth: 1
+                backgroundColor: CHART_BG_COLOR,
+                borderColor: CHART_BORDER_COLOR,
+                borderWidth: 2,
+                hoverBackgroundColor: CHART_BG_COLOR,
+                hoverBorderColor: CHART_BORDER_COLOR
             }]
         },
         options: {
@@ -206,6 +264,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         },
         plugins: [valueLabelPlugin]
+    }, 100);
     });
 });
 
